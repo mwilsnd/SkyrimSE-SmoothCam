@@ -23,8 +23,12 @@ Crosshair::Manager::Manager() noexcept {
 		SetObjectPickerRadius(cfg->crosshairPickRadius);
 	});
 
-	// Try reading initial hud data
-	ReadInitialCrosshairInfo();
+	// Read the initial hud data from a UI task: this runs in kPostLoadGame, while the loading screen's thread
+	// still advances and draws the HUD movie. UI tasks run inside UI::ProcessMessages, which holds the UI locks.
+	SKSE::GetTaskInterface()->AddUITask([this]() {
+		if (!IsCrosshairDataValid())
+			ReadInitialCrosshairInfo();
+	});
 
 	if (!Render::HasContext()) return;
 	auto& ctx = Render::GetContext();
@@ -795,6 +799,7 @@ void Crosshair::Manager::SetAlertMode(bool alert) noexcept {
 }
 
 void Crosshair::Manager::ValidateCrosshair() noexcept {
+	if (!IsCrosshairDataValid()) return;
 	auto menu = RE::UI::GetSingleton()->GetMenu(RE::InterfaceStrings::GetSingleton()->hudMenu);
 	if (menu && menu->uiMovie && menu->fxDelegate) {
 		RE::FxResponseArgsEx<1> arg;
